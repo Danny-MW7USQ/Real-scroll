@@ -131,14 +131,14 @@ function jsonp(url){return new Promise((ok,no)=>{
   window[cb]=d=>{done();ok(d)};s.onerror=()=>{done();no()};
   s.src=url+'&callback='+cb;document.body.append(s);
 })}
-const api=url=>fetch(url).then(r=>{if(!r.ok)throw 0;return r.json()}).catch(()=>jsonp(url));
+const api=url=>jsonp(url+'&output=jsonp').then(d=>{if(d.error)throw 0;return d});
 async function songs(id,n){
   const t=$('#form').elements.tracks,mine=++seq;
   t.value='';t.placeholder='Getting songs...';
   try{
-    const d=await api('https://itunes.apple.com/lookup?entity=song&limit=200&country=GB&id='+id);
+    const d=await api('https://api.deezer.com/album/'+id+'/tracks?limit=200');
     if(n!==job||mine<pickNo)return;
-    t.value=d.results.filter(x=>x.wrapperType==='track').sort((a,b)=>a.discNumber-b.discNumber||a.trackNumber-b.trackNumber).map(x=>x.trackName).join('\n');
+    t.value=d.data.map(x=>x.title).join('\n');
     t.placeholder='';
   }catch(e){if(n===job)t.placeholder='Could not get the songs. Type them here.'}
 }
@@ -148,20 +148,20 @@ async function find(auto){
   if(!term){box.textContent='Type an artist or album first.';return}
   const n=++job;box.textContent='Searching...';
   let d;
-  try{d=await api('https://itunes.apple.com/search?media=music&entity=album&limit=6&country=GB&term='+encodeURIComponent(term))}
+  try{d=await api('https://api.deezer.com/search/album?limit=6&q='+encodeURIComponent(term))}
   catch(e){if(n===job)box.textContent='Could not reach the art search from this app. You can still type songs and add a photo.';return}
   if(n!==job)return;
   box.replaceChildren();
-  if(!d.results.length){box.textContent='No match found. Try fewer words.';return}
-  d.results.forEach((x,k)=>{
+  if(!d.data.length){box.textContent='No match found. Try fewer words.';return}
+  d.data.forEach((x,k)=>{
     const b=el('button'),i=el('img');
     b.type='button';b.style.padding='2px';
-    i.src=x.artworkUrl100;i.width=i.height=90;i.alt=x.collectionName+' by '+x.artistName;
+    i.src=x.cover_medium;i.width=i.height=90;i.alt=x.title+' by '+x.artist.name;
     b.append(i);
     const choose=keepArt=>{
-      if(!keepArt)art=x.artworkUrl100.replace('100x100','600x600');
+      if(!keepArt)art=x.cover_big;
       [...box.children].forEach(c=>c.style.background='');b.style.background='var(--blue)';
-      pickNo=seq+1;songs(x.collectionId,n);
+      pickNo=seq+1;songs(x.id,n);
     };
     b.onclick=()=>choose(false);
     box.append(b);
