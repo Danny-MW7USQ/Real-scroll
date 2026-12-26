@@ -123,7 +123,7 @@ $('#flow').onscroll=()=>{tilt();clearTimeout(timer);timer=setTimeout(()=>{const 
 $('#q').oninput=$('#by').onchange=$('#sort').onchange=render;
 $('#tabs').onclick=e=>{if(e.target.dataset.f===undefined)return;fmt=e.target.dataset.f;[...$('#tabs').children].forEach(b=>b.setAttribute('aria-pressed',b===e.target));render()};
 let art='',job=0;
-const clearHits=()=>{art='';job++;$('#hits').replaceChildren()};
+const clearHits=()=>{art='';job++;['artist','title','genre'].forEach(k=>delete $('#form').elements[k].dataset.auto);$('#hits').replaceChildren()};
 let seq=0;
 function jsonp(url){return new Promise((ok,no)=>{
   const cb='api'+Date.now()+'_'+(++seq),s=document.createElement('script');
@@ -140,7 +140,7 @@ async function songs(id,n,fill){
     const d=await api('https://api.deezer.com/album/'+id+'?x=1');
     if(n!==job||mine<pickNo)return;
     const time=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
-    const set=(k,v)=>{if(v&&(fill||!e[k].value.trim()))e[k].value=v};
+    const set=(k,v)=>{const f=e[k];if(v&&(!f.value.trim()||f.value===f.dataset.auto))f.value=f.dataset.auto=v};
     set('artist',d.artist&&d.artist.name);set('title',d.title);set('genre',d.genres&&d.genres.data.map(g=>g.name).join(', '));
     const list=d.tracks.data;
     t.value=list.map(x=>x.title+' ('+time(x.duration)+')').join('\n');
