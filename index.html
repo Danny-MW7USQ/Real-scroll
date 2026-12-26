@@ -33,6 +33,9 @@ nav button,nav select{flex:1}
 dialog{margin:auto;width:min(92vw,380px);background:var(--screen);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:16px}
 dialog form,dialog label{display:flex;flex-direction:column;gap:8px}
 textarea{width:100%;height:120px;font-size:16px;background:var(--screen);color:var(--ink)}
+main{overflow-y:auto}
+main>*{flex-shrink:0}
+#list{flex:1 0 auto;overflow:visible}
 </style>
 </head>
 <body>
@@ -102,7 +105,7 @@ function render(){
 function mark(){
   const r=shown.find(x=>x.id===sel);
   $('#now').replaceChildren(el('b','',r?r.title:''),el('small','',r?[r.artist,r.genre,r.format].filter(Boolean).join(', '):''),el('small','',r&&r.info||''));
-  if(r&&r.tracks){const x=el('details'),o=el('ol');x.open=true;x.append(el('summary','','Songs'),o);o.style.cssText='max-height:20vh;overflow:auto;text-align:left';r.tracks.split('\n').forEach(t=>o.append(el('li','',t)));$('#now').append(x)}
+  if(r&&r.tracks){const x=el('details'),o=el('ol');x.open=true;x.append(el('summary','','Songs'),o);o.style.cssText='padding:6px 0 0 2.2em;text-align:left';r.tracks.split('\n').forEach(t=>o.append(el('li','',t)));$('#now').append(x)}
   document.querySelectorAll('#list li[data-id]').forEach(li=>li.classList.toggle('on',li.dataset.id===sel));
 }
 function center(smooth){
