@@ -54,6 +54,7 @@ textarea{width:100%;height:120px;font-size:16px;background:var(--screen);color:v
 <select name="format"><option>Vinyl</option><option>CD</option><option>Single</option></select>
 <button type="button" id="find">Find art and songs</button>
 <div id="hits" style="display:flex;flex-wrap:wrap;gap:6px" aria-live="polite"></div>
+<input name="info" placeholder="Year, label and length">
 <label>Songs (one per line)<textarea name="tracks"></textarea></label>
 <label>Or use your own photo<input type="file" accept="image/*" id="pic"></label>
 <button class="go" value="save">Save record</button>
@@ -100,8 +101,8 @@ function render(){
 }
 function mark(){
   const r=shown.find(x=>x.id===sel);
-  $('#now').replaceChildren(el('b','',r?r.title:''),el('small','',r?[r.artist,r.genre,r.format].filter(Boolean).join(', '):''));
-  if(r&&r.tracks){const x=el('details'),o=el('ol');x.append(el('summary','','Songs'),o);o.style.cssText='max-height:130px;overflow:auto;text-align:left';r.tracks.split('\n').forEach(t=>o.append(el('li','',t)));$('#now').append(x)}
+  $('#now').replaceChildren(el('b','',r?r.title:''),el('small','',r?[r.artist,r.genre,r.format].filter(Boolean).join(', '):''),el('small','',r&&r.info||''));
+  if(r&&r.tracks){const x=el('details'),o=el('ol');x.open=true;x.append(el('summary','','Songs'),o);o.style.cssText='max-height:20vh;overflow:auto;text-align:left';r.tracks.split('\n').forEach(t=>o.append(el('li','',t)));$('#now').append(x)}
   document.querySelectorAll('#list li[data-id]').forEach(li=>li.classList.toggle('on',li.dataset.id===sel));
 }
 function center(smooth){
@@ -132,15 +133,20 @@ function jsonp(url){return new Promise((ok,no)=>{
   s.src=url+'&callback='+cb;document.body.append(s);
 })}
 const api=url=>jsonp(url+'&output=jsonp').then(d=>{if(d.error)throw 0;return d});
-async function songs(id,n){
-  const t=$('#form').elements.tracks,mine=++seq;
-  t.value='';t.placeholder='Getting songs...';
+async function songs(id,n,fill){
+  const e=$('#form').elements,t=e.tracks,mine=++seq;
+  t.value='';e.info.value='';t.placeholder='Getting details...';
   try{
-    const d=await api('https://api.deezer.com/album/'+id+'/tracks?limit=200');
+    const d=await api('https://api.deezer.com/album/'+id+'?x=1');
     if(n!==job||mine<pickNo)return;
-    t.value=d.data.map(x=>x.title).join('\n');
+    const time=x=>Math.floor(x/60)+':'+String(x%60).padStart(2,'0');
+    const set=(k,v)=>{if(v&&(fill||!e[k].value.trim()))e[k].value=v};
+    set('artist',d.artist&&d.artist.name);set('title',d.title);set('genre',d.genres&&d.genres.data.map(g=>g.name).join(', '));
+    const list=d.tracks.data;
+    t.value=list.map(x=>x.title+' ('+time(x.duration)+')').join('\n');
+    e.info.value=[d.release_date&&'Released '+d.release_date.slice(0,4),d.label,list.length+' tracks',d.duration&&time(d.duration)+' long'].filter(Boolean).join(', ');
     t.placeholder='';
-  }catch(e){if(n===job)t.placeholder='Could not get the songs. Type them here.'}
+  }catch(x){if(n===job)t.placeholder='Could not get the details. Type them here.'}
 }
 let pickNo=0;
 async function find(auto){
@@ -158,14 +164,14 @@ async function find(auto){
     b.type='button';b.style.padding='2px';
     i.src=x.cover_medium;i.width=i.height=90;i.alt=x.title+' by '+x.artist.name;
     b.append(i);
-    const choose=keepArt=>{
+    const choose=(keepArt,quiet)=>{
       if(!keepArt)art=x.cover_big;
       [...box.children].forEach(c=>c.style.background='');b.style.background='var(--blue)';
-      pickNo=seq+1;songs(x.id,n);
+      pickNo=seq+1;songs(x.id,n,!keepArt&&!quiet);
     };
     b.onclick=()=>choose(false);
     box.append(b);
-    if(!k&&auto)choose(!!(editing&&editing.img));
+    if(!k&&auto)choose(!!(editing&&editing.img),true);
   });
 }
 $('#find').onclick=()=>find(false);
@@ -174,7 +180,7 @@ $('#form').elements.artist.onchange=$('#form').elements.title.onchange=autoFind;
 function open_(r){
   clearHits();
   editing=r;const f=$('#form');f.reset();
-  if(r)['artist','title','genre','format','tracks'].forEach(n=>f.elements[n].value=r[n]||'');
+  if(r)['artist','title','genre','format','tracks','info'].forEach(n=>f.elements[n].value=r[n]||'');
   else if(fmt)f.elements.format.value=fmt;
   $('#del').hidden=!r;$('#del').textContent='Delete record';
   $('#genres').replaceChildren(...[...new Set(recs.map(x=>x.genre))].filter(Boolean).map(g=>new Option(g)));
@@ -188,7 +194,7 @@ $('#del').onclick=e=>{if(e.target.textContent!=='Tap again to delete'){e.target.
 const shrink=file=>new Promise(res=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=300;const s=Math.min(i.width,i.height);c.getContext('2d').drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,300,300);res(c.toDataURL('image/jpeg',.7))};i.onerror=()=>res('');i.src=URL.createObjectURL(file)});
 $('#form').onsubmit=async()=>{
   const f=$('#form'),r=editing||{id:Date.now().toString(36),img:''},file=$('#pic').files[0];
-  ['artist','title','genre','format','tracks'].forEach(n=>r[n]=f.elements[n].value.trim());
+  ['artist','title','genre','format','tracks','info'].forEach(n=>r[n]=f.elements[n].value.trim());
   if(art)r.img=art;
   if(file)r.img=await shrink(file)||r.img;
   if(!editing)recs.push(r);
